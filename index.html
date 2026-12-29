@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:title" content="每日提醒 · 02:00">
+  <meta property="og:description" content="点击一键在苹果时钟开启每天 02:00 每日提醒闹钟">
+  <title>每日提醒 · 02:00</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #1C1C1E;
+      --surface-2: #2C2C2E;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #FFFFFF;
+      --text-secondary: rgba(235, 235, 245, 0.62);
+      --text-tertiary: rgba(235, 235, 245, 0.42);
+      --orange: #FF9F0A;
+      --orange-pressed: #E08A00;
+      --green: #30D158;
+      --green-pressed: #25B649;
+      --amber-bg: rgba(255, 159, 10, 0.14);
+      --amber-border: rgba(255, 159, 10, 0.38);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100%;
+      min-height: 100dvh;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: calc(env(safe-area-inset-top) + 28px) 18px calc(env(safe-area-inset-bottom) + 92px);
+      background:
+        radial-gradient(600px 320px at 50% -60px, rgba(255, 159, 10, 0.16), transparent 65%),
+        var(--bg);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Setup banner when iCloud shortcut URL is not yet configured */
+    .config-banner {
+      display: none;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #FFD28A;
+    }
+
+    .config-banner.visible {
+      display: block;
+    }
+
+    .config-banner code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 12px;
+      color: #FFFFFF;
+    }
+
+    .config-input {
+      width: 100%;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+      font-size: 16px;
+      padding: 0 12px;
+      outline: none;
+    }
+
+    .config-input:focus {
+      border-color: var(--orange);
+    }
+
+    .config-gen-btn {
+      width: 100%;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--orange);
+      color: #000000;
+      font-weight: 600;
+      font-size: 14px;
+      border: none;
+      cursor: pointer;
+    }
+
+    .config-gen-btn:active {
+      background: var(--orange-pressed);
+    }
+
+    .config-result {
+      margin-top: 10px;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 10px;
+      padding: 10px;
+      word-break: break-all;
+      font-size: 12.5px;
+      color: #5CE67F;
+    }
+
+    /* Top WeChat Guide Overlay */
+    .wechat-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 24px);
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: flex-start;
+    }
+
+    .wechat-overlay.visible {
+      display: flex;
+    }
+
+    .wechat-arrow {
+      margin-right: 10px;
+      color: var(--orange);
+      animation: bounceArrow 1.25s ease-in-out infinite;
+    }
+
+    @keyframes bounceArrow {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(4px, -7px); }
+    }
+
+    .wechat-tip-card {
+      width: 100%;
+      max-width: 340px;
+      margin-top: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .wechat-tip-title {
+      font-size: 17px;
+      font-weight: 600;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .wechat-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.92);
+      margin-bottom: 10px;
+    }
+
+    .wechat-step-num {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--orange);
+      color: #000000;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    .wechat-dots {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 0 7px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #FFFFFF;
+      margin: 0 2px;
+    }
+
+    .wechat-note {
+      margin: 12px 0 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .btn-ghost {
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-ghost:active {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      padding: 6px 4px 2px;
+    }
+
+    .clock-badge {
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 16px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #2C2C2E, #161618);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 28px rgba(255, 159, 10, 0.16);
+      color: var(--orange);
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+    }
+
+    .header p {
+      margin: 8px 0 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    /* Authentic iOS Clock Alarm Card */
+    .alarm-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 20px 16px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .alarm-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .alarm-time-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .alarm-time {
+      font-size: 56px;
+      font-weight: 300;
+      line-height: 1;
+      letter-spacing: -1.5px;
+      font-variant-numeric: tabular-nums;
+      color: #FFFFFF;
+    }
+
+    .alarm-meta-line {
+      margin-top: 6px;
+      font-size: 15px;
+      color: var(--text-secondary);
+    }
+
+    /* Realistic iOS green switch (decorative) */
+    .ios-switch {
+      flex-shrink: 0;
+      width: 54px;
+      height: 32px;
+      border-radius: 999px;
+      background: var(--green);
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .ios-switch-knob {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+    }
+
+    .alarm-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 16px 0 12px;
+    }
+
+    .alarm-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+      color: rgba(235, 235, 245, 0.85);
+    }
+
+    /* State Panels */
+    .panel {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel.visible {
+      display: flex;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .step-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding: 0 2px;
+    }
+
+    .step-status {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--green);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .step-status.visible {
+      opacity: 1;
+    }
+
+    .btn-primary, .btn-green, .btn-secondary {
+      width: 100%;
+      height: 52px;
+      border: none;
+      border-radius: var(--radius-md);
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.1px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary:active, .btn-green:active, .btn-secondary:active {
+      transform: scale(0.985);
+    }
+
+    .btn-primary {
+      background: var(--orange);
+      color: #000000;
+    }
+
+    .btn-primary:active {
+      background: var(--orange-pressed);
+    }
+
+    .btn-green {
+      background: rgba(48, 209, 88, 0.18);
+      border: 1px solid rgba(48, 209, 88, 0.45);
+      color: #5CE67F;
+    }
+
+    .btn-green.highlighted {
+      background: var(--green);
+      border-color: var(--green);
+      color: #000000;
+      box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.55);
+      animation: pulseGreen 1.8s ease-out infinite;
+    }
+
+    .btn-green.highlighted:active {
+      background: var(--green-pressed);
+    }
+
+    @keyframes pulseGreen {
+      0% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(48, 209, 88, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0); }
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: #FFFFFF;
+      border: 1px solid var(--border-strong);
+    }
+
+    .btn-caption {
+      margin: 0;
+      padding: 0 4px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text-tertiary);
+    }
+
+    /* Collapsible FAQ */
+    .faq {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .faq summary {
+      list-style: none;
+      padding: 13px 16px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .faq summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .faq-chevron {
+      transition: transform 0.2s ease;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    .faq[open] .faq-chevron {
+      transform: rotate(180deg);
+    }
+
+    .faq-body {
+      padding: 0 16px 14px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      border-top: 1px solid var(--border);
+    }
+
+    .faq-body p {
+      margin: 10px 0 0;
+    }
+
+    /* WeChat inline fallback card behind overlay */
+    .wechat-inline-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    /* Non-iOS card */
+    .non-ios-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .non-ios-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      color: #FFFFFF;
+    }
+
+    .non-ios-desc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom) + 86px);
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(44, 44, 46, 0.96);
+      border: 1px solid var(--border-strong);
+      color: #FFFFFF;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+      white-space: nowrap;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Desktop / Owner preview switcher */
+    .preview-bar {
+      display: none;
+      position: fixed;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom) + 14px);
+      transform: translateX(-50%);
+      z-index: 90;
+      background: rgba(28, 28, 30, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 2px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .preview-bar.visible {
+      display: flex;
+    }
+
+    .preview-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .preview-btn.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-tertiary);
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <!-- WeChat Top-Right Guide Overlay -->
+  <div id="wechatOverlay" class="wechat-overlay" aria-hidden="true">
+    <div class="wechat-arrow" aria-hidden="true">
+      <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+        <path d="M12 38C22 36 32 28 36 10" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M27 16L36.5 8.5L40 20" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="wechat-tip-card">
+      <p class="wechat-tip-title">请使用 Safari 打开此链接</p>
+      <div class="wechat-step">
+        <span class="wechat-step-num">1</span>
+        <span>点击右上角 <span class="wechat-dots">···</span> 按钮</span>
+      </div>
+      <div class="wechat-step">
+        <span class="wechat-step-num">2</span>
+        <span>选择 <strong>「在默认浏览器中打开」</strong></span>
+      </div>
+      <p class="wechat-note">微信内置浏览器会拦截苹果系统「时钟」与「快捷指令」跳转，切换至 Safari 后即可两步完成设置。</p>
+      <button id="alreadySafariBtn" class="btn-ghost" type="button">已在 Safari 中打开？点此继续</button>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- Config warning banner -->
+    <div id="configBanner" class="config-banner">
+      <div style="font-weight:600;color:#FFE0A3;margin-bottom:6px;">⚡ 最后一步：绑定你的快捷指令链接即可发微信实测</div>
+      <div>1. 在 Mac 弹出的「快捷指令」中点<strong>添加快捷指令</strong>（保持名字 <code>每日提醒</code>），再右键它选 <strong>分享 → 拷贝 iCloud 链接</strong>。</div>
+      <div style="margin-top:4px;">2. 将拷贝的链接粘贴到下方，自动生成可发微信的完整实测网址：</div>
+      <div class="config-form" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+        <input id="icloudInput" class="config-input" type="url" placeholder="粘贴 https://www.icloud.com/shortcuts/..." autocomplete="off" spellcheck="false">
+        <button id="btnBuildShareUrl" class="config-gen-btn" type="button">一键生成并复制微信实测链接</button>
+      </div>
+      <div id="generatedUrlBox" class="config-result" style="display:none;">
+        <div style="color:rgba(235,235,245,0.7);margin-bottom:4px;">✅ 已复制到剪贴板，直接发到微信即可实测：</div>
+        <div id="generatedUrlText" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#5CE67F;"></div>
+        <a id="generatedUrlOpen" href="#" style="display:inline-block;margin-top:8px;color:#FF9F0A;font-weight:600;text-decoration:none;">打开此实测链接预览 →</a>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <header class="header">
+      <div class="clock-badge" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 9V13L14.5 14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M5 4L2.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M19 4L21.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h1 id="pageTitle">每日提醒 · 02:00</h1>
+      <p>点击下方按钮一键在苹果时钟开启每日提醒闹钟</p>
+    </header>
+
+    <!-- iOS Clock Alarm Card -->
+    <section class="alarm-card" aria-label="闹钟预览">
+      <div class="alarm-row">
+        <div class="alarm-time-group">
+          <span id="alarmTimeDisplay" class="alarm-time">02:00</span>
+          <span id="alarmMetaLine" class="alarm-meta-line">每日提醒，每天</span>
+        </div>
+        <div class="ios-switch" aria-hidden="true">
+          <div class="ios-switch-knob"></div>
+        </div>
+      </div>
+      <div class="alarm-divider"></div>
+      <div class="alarm-chips">
+        <span class="chip" id="chipTime">⏰ 凌晨 02:00</span>
+        <span class="chip" id="chipRepeat">🔁 每天重复</span>
+        <span class="chip">🔔 系统默认铃声</span>
+      </div>
+    </section>
+
+    <!-- State: WeChat inline fallback -->
+    <section id="panelWechat" class="panel" aria-label="微信引导提示">
+      <div class="wechat-inline-card">
+        请点击右上角 <strong>···</strong> 选择 <strong>「在默认浏览器中打开」</strong>，<br>进入 Safari 后即可一键添加并开启闹钟。
+      </div>
+    </section>
+
+    <!-- State: iOS Safari 2-Step Panel -->
+    <section id="panelSafari" class="panel" aria-label="设置步骤">
+      <div class="step-card">
+        <div class="step-block">
+          <div class="step-header">
+            <span>步骤 1</span>
+            <span id="step1Done" class="step-status">已跳转添加</span>
+          </div>
+          <button id="btnAddShortcut" class="btn-primary" type="button">
+            ① 获取并添加「每日提醒」指令
+          </button>
+          <p class="btn-caption">跳转至快捷指令后，点击底部「添加快捷指令」</p>
+        </div>
+
+        <div class="step-block">
+          <div class="step-header">
+            <span>步骤 2</span>
+            <span id="step2Hint" class="step-status">请点此开启</span>
+          </div>
+          <button id="btnRunShortcut" class="btn-green" type="button">
+            ② 立即开启 02:00 闹钟
+          </button>
+          <p class="btn-caption">添加完成后返回本页点此开启（或直接在快捷指令里点一下「每日提醒」卡片），系统将自动创建闹钟并打开时钟列表</p>
+        </div>
+      </div>
+
+      <details class="faq">
+        <summary>
+          <span>遇到无法跳转或闹钟未出现？</span>
+          <span class="faq-chevron">▾</span>
+        </summary>
+        <div class="faq-body">
+          <p>• 如果只点了第 1 步添加、没点运行，闹钟不会自动创建，请务必点第 2 步或在快捷指令 App 内点击运行一次。</p>
+          <p>• 若点第 2 步提示「找不到快捷指令」，请确认添加时未修改名称（保持为「每日提醒」）。</p>
+          <p>• 铃声会沿用手机当前的默认闹钟铃声，如需修改可在时钟列表点开该闹钟手动切换。</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- State: Non-iOS Panel -->
+    <section id="panelNonIos" class="panel" aria-label="设备提示">
+      <div class="non-ios-card">
+        <h2 class="non-ios-title">请使用 iPhone 打开此链接</h2>
+        <p class="non-ios-desc">
+          苹果系统「时钟」快捷闹钟仅支持在 iPhone / iPad 的 Safari 浏览器中调用。你可以复制下方链接通过微信发送到 iPhone 打开。
+        </p>
+        <button id="btnCopyLink" class="btn-secondary" type="button">复制本页链接</button>
+      </div>
+    </section>
+
+    <p class="footer-note">仅调用苹果自带「快捷指令」与「时钟」App · 无后台驻留</p>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Desktop / Owner Preview Switcher -->
+  <nav id="previewBar" class="preview-bar" aria-label="视图预览切换">
+    <button class="preview-btn" data-mode="auto" type="button">自动识别</button>
+    <button class="preview-btn" data-mode="ios-wechat" type="button">微信内引导态</button>
+    <button class="preview-btn" data-mode="ios-safari" type="button">Safari 双按钮态</button>
+    <button class="preview-btn" data-mode="non-ios" type="button">非苹果设备态</button>
+  </nav>
+
+  <script>
+    // ===== 部署配置区（只需把下面链接替换为你生成的快捷指令 iCloud 分享链接）=====
+    const CONFIG = {
+      icloudShortcutUrl: "https://www.icloud.com/shortcuts/REPLACE_WITH_YOUR_SHORTCUT_ID",
+      shortcutName: "每日提醒",
+      alarmTime: "02:00",
+      alarmLabel: "每日提醒",
+      alarmRepeat: "每天"
+    };
+
+    const STEP1_STORAGE_KEY = "wechat_alarm_step1_clicked";
+    const PLACEHOLDER_TOKEN = "REPLACE_WITH_YOUR_SHORTCUT_ID";
+
+    const params = new URLSearchParams(window.location.search);
+
+    function resolveShortcutUrl() {
+      const sParam = (params.get("s") || "").trim();
+      if (sParam) {
+        if (/^https?:\/\//i.test(sParam)) {
+          return sParam;
+        }
+        return "https://www.icloud.com/shortcuts/" + encodeURIComponent(sParam);
+      }
+      return CONFIG.icloudShortcutUrl;
+    }
+
+    const shortcutUrl = resolveShortcutUrl();
+    const runShortcutUrl = "shortcuts://run-shortcut?name=" + encodeURIComponent(CONFIG.shortcutName);
+
+    function isConfigured() {
+      return (
+        typeof shortcutUrl === "string" &&
+        shortcutUrl.startsWith("https://www.icloud.com/shortcuts/") &&
+        !shortcutUrl.includes(PLACEHOLDER_TOKEN)
+      );
+    }
+
+    function detectEnv() {
+      const ua = navigator.userAgent || "";
+      const isWeChat = /MicroMessenger/i.test(ua);
+      const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isDesktop = !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+      let state = "non-ios";
+      if (isIOS && isWeChat) {
+        state = "ios-wechat";
+      } else if (isIOS && !isWeChat) {
+        state = "ios-safari";
+      }
+      return { isWeChat, isIOS, isDesktop, state };
+    }
+
+    const env = detectEnv();
+
+    // Elements
+    const configBanner = document.getElementById("configBanner");
+    const wechatOverlay = document.getElementById("wechatOverlay");
+    const panelWechat = document.getElementById("panelWechat");
+    const panelSafari = document.getElementById("panelSafari");
+    const panelNonIos = document.getElementById("panelNonIos");
+    const btnAddShortcut = document.getElementById("btnAddShortcut");
+    const btnRunShortcut = document.getElementById("btnRunShortcut");
+    const btnCopyLink = document.getElementById("btnCopyLink");
+    const alreadySafariBtn = document.getElementById("alreadySafariBtn");
+    const step1Done = document.getElementById("step1Done");
+    const step2Hint = document.getElementById("step2Hint");
+    const previewBar = document.getElementById("previewBar");
+    const toastEl = document.getElementById("toast");
+
+    // Populate copy from CONFIG
+    document.getElementById("pageTitle").textContent = CONFIG.alarmLabel + " · " + CONFIG.alarmTime;
+    document.getElementById("alarmTimeDisplay").textContent = CONFIG.alarmTime;
+    document.getElementById("alarmMetaLine").textContent = CONFIG.alarmLabel + "，" + CONFIG.alarmRepeat;
+    document.getElementById("chipTime").textContent = "⏰ 凌晨 " + CONFIG.alarmTime;
+    document.getElementById("chipRepeat").textContent = "🔁 " + CONFIG.alarmRepeat + "重复";
+    btnAddShortcut.textContent = "① 获取并添加「" + CONFIG.shortcutName + "」指令";
+    btnRunShortcut.textContent = "② 立即开启 " + CONFIG.alarmTime + " 闹钟";
+
+    if (!isConfigured()) {
+      configBanner.classList.add("visible");
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("visible");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        toastEl.classList.remove("visible");
+      }, 2200);
+    }
+
+    function applyStep1State() {
+      let clicked = false;
+      try {
+        clicked = sessionStorage.getItem(STEP1_STORAGE_KEY) === "1";
+      } catch (e) {}
+      if (clicked) {
+        step1Done.classList.add("visible");
+        step2Hint.classList.add("visible");
+        btnRunShortcut.classList.add("highlighted");
+      }
+    }
+
+    function renderState(mode) {
+      const targetState = mode === "auto" ? env.state : mode;
+
+      wechatOverlay.classList.toggle("visible", targetState === "ios-wechat");
+      wechatOverlay.setAttribute("aria-hidden", targetState === "ios-wechat" ? "false" : "true");
+      panelWechat.classList.toggle("visible", targetState === "ios-wechat");
+      panelSafari.classList.toggle("visible", targetState === "ios-safari");
+      panelNonIos.classList.toggle("visible", targetState === "non-ios");
+
+      const btns = previewBar.querySelectorAll(".preview-btn");
+      btns.forEach(function (btn) {
+        btn.classList.toggle("active", btn.getAttribute("data-mode") === mode);
+      });
+    }
+
+    // Button handlers
+    alreadySafariBtn.addEventListener("click", function () {
+      renderState("ios-safari");
+    });
+
+    btnAddShortcut.addEventListener("click", function () {
+      if (!isConfigured()) {
+        alert("尚未配置 iCloud 快捷指令链接。\n\n请先用 Mac 双击「每日提醒.shortcut」添加并拷贝 iCloud 链接，然后填入 index.html 顶部的 CONFIG.icloudShortcutUrl，或在网址后添加 ?s=你的快捷指令ID。");
+        return;
+      }
+      try {
+        sessionStorage.setItem(STEP1_STORAGE_KEY, "1");
+      } catch (e) {}
+      applyStep1State();
+      window.location.href = shortcutUrl;
+    });
+
+    btnRunShortcut.addEventListener("click", function () {
+      window.location.href = runShortcutUrl;
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(text).then(function () {
+          showToast(successMsg);
+        }).catch(function () {
+          showToast(fallbackCopy(text) ? successMsg : "请手动复制链接");
+        });
+      } else {
+        showToast(fallbackCopy(text) ? successMsg : "请手动复制链接");
+      }
+    }
+
+    btnCopyLink.addEventListener("click", function () {
+      copyText(window.location.href, "✅ 已复制链接");
+    });
+
+    const icloudInput = document.getElementById("icloudInput");
+    const btnBuildShareUrl = document.getElementById("btnBuildShareUrl");
+    const generatedUrlBox = document.getElementById("generatedUrlBox");
+    const generatedUrlText = document.getElementById("generatedUrlText");
+    const generatedUrlOpen = document.getElementById("generatedUrlOpen");
+
+    if (btnBuildShareUrl) {
+      btnBuildShareUrl.addEventListener("click", function () {
+        const raw = (icloudInput.value || "").trim();
+        const m = raw.match(/icloud\.com\/shortcuts\/([a-zA-Z0-9_-]+)/i);
+        const id = m ? m[1] : (/^[a-zA-Z0-9]{20,40}$/.test(raw) ? raw : "");
+        if (!id) {
+          alert("未识别到有效的 iCloud 快捷指令链接，请粘贴形如 https://www.icloud.com/shortcuts/xxxx 的链接");
+          return;
+        }
+        const u = new URL(window.location.href);
+        u.search = "";
+        u.hash = "";
+        u.searchParams.set("s", id);
+        const finalShareUrl = u.toString();
+        generatedUrlText.textContent = finalShareUrl;
+        generatedUrlOpen.href = finalShareUrl;
+        generatedUrlBox.style.display = "block";
+        copyText(finalShareUrl, "✅ 微信实测链接已复制");
+      });
+    }
+
+    // Preview switcher (Desktop or ?preview=1)
+    if (env.isDesktop || params.get("preview") === "1") {
+      previewBar.classList.add("visible");
+      previewBar.querySelectorAll(".preview-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          renderState(btn.getAttribute("data-mode"));
+        });
+      });
+    }
+
+    applyStep1State();
+    renderState("auto");
+  </script>
+</body>
+</html>
